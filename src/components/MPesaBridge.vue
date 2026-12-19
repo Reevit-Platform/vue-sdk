@@ -9,7 +9,7 @@
  * Phase 0 stopgap: replaced by the Phase 1 status endpoint.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ReevitAPIClient } from '@reevit/core';
+import { ReevitAPIClient, matchesPaymentConfirmation } from '@reevit/core';
 import { pollPaymentStatus } from '../utils/pollPaymentStatus';
 import Scope from './Scope.vue';
 
@@ -21,6 +21,8 @@ const props = withDefaults(
   defineProps<{
     /** The payment the STK push was sent for. */
     paymentId: string;
+    amount: number;
+    currency: string;
     /** The payment's client secret, for the public confirm-intent route. */
     clientSecret?: string;
     /** Public key, used only when there is no client secret. */
@@ -75,10 +77,13 @@ const controller = new AbortController();
 
 onMounted(async () => {
   const client = new ReevitAPIClient({ publicKey: props.publicKey, baseUrl: props.apiBaseUrl });
-  const { paymentId, clientSecret } = props;
+  const { paymentId, clientSecret, amount, currency } = props;
 
   const outcome = await pollPaymentStatus({
-    check: () => (clientSecret ? client.confirmPaymentIntent(paymentId, clientSecret) : client.confirmPayment(paymentId)),
+    check: async () => {
+      const response = await (clientSecret ? client.confirmPaymentIntent(paymentId, clientSecret) : client.confirmPayment(paymentId));
+      return matchesPaymentConfirmation({ id: paymentId, amount, currency }, response.data) ? response : {};
+    },
     signal: controller.signal,
     intervalMs: POLL_INTERVAL_MS,
     timeoutMs: POLL_TIMEOUT_MS,

@@ -413,8 +413,9 @@ export function startHubtelHostedCheckout(options: StartHubtelCheckoutOptions): 
 
     const initial = classifyPaymentStatus(hosted.status);
     if (initial === 'succeeded') {
-      succeed(hosted.status as string, checkoutId);
-      return;
+      // A session supplies the hosted URL. Only confirmation binds it to the order.
+      await checkNow();
+      if (finished) return;
     }
     if (initial === 'failed') {
       fail({ code: 'PAYMENT_FAILED', message: 'The payment was not completed.', recoverable: true });
