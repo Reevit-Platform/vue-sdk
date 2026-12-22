@@ -7,8 +7,8 @@
  * the recommended one when it supports the chosen method, otherwise the first
  * connected one that does.
  */
-import { ref, watch, onUnmounted, computed } from 'vue';
-import { useReevit } from '../composables/useReevit';
+import { ref, watch, onBeforeUnmount, computed } from 'vue';
+import { useCheckout } from '../composables/useReevit';
 import { useDirectCharge, FAILOVER_DONE, type DirectInput } from '../composables/useDirectCharge';
 import { useDirectBank } from '../composables/useDirectBank';
 import { createDirectChargeClient, type BankDetails, type DirectChargeApi, type PublicAttempt } from '../api/direct';
@@ -159,12 +159,12 @@ const {
   initialize,
   selectMethod,
   processPayment,
-  completePayment,
+  completeDirectPayment,
   handlePspSuccess,
   handlePspError,
   reset,
   close: closeSdk,
-} = useReevit({
+} = useCheckout({
   config: {
     publicKey: props.publicKey,
     sessionSecret: props.sessionSecret,
@@ -280,7 +280,11 @@ watch(() => props.isOpen, (val: any) => {
 
 // Closing from outside (a controlled `isOpen`) must also stop any prompt being followed.
 watch(isModalVisible, (open) => {
-  if (!open) resetCharge();
+  if (!open) {
+    pickToken += 1;
+    cancelHubtel();
+    resetCharge();
+  }
 });
 
 const handleOpen = () => {
@@ -413,7 +417,7 @@ const charge = useDirectCharge({
   onSuccess: (attempt: PublicAttempt, input: DirectInput | null) => {
     const label = input?.network ? NETWORK_LABEL[input.network] : undefined;
     receiptMethod.value = input && label ? `${label} · ${formatPayerPhone(input.phone)}` : null;
-    completePayment({
+    completeDirectPayment({
       paymentId: attempt.id,
       reference: props.reference || '',
       amount: attempt.amount,
@@ -436,7 +440,7 @@ const bank = useDirectBank({
   provider: () => bankSelection.value?.provider.provider ?? '',
   onSuccess: (attempt: PublicAttempt, details: BankDetails | null) => {
     receiptBank.value = details?.bank ? `Bank transfer · ${details.bank}` : null;
-    completePayment({
+    completeDirectPayment({
       paymentId: attempt.id,
       reference: props.reference || '',
       amount: attempt.amount,
@@ -468,6 +472,9 @@ watch(
 const openProvider = async (psp: string, method: PaymentMethod) => {
   const intent = paymentIntent.value as PaymentIntent | null;
   if (!intent) return;
+  const token = pickToken;
+  const active = () => token === pickToken && isModalVisible.value &&
+    paymentIntent.value?.id === intent.id && confirmation.value === 'idle' && status.value !== 'success';
   const phone = momoData.value?.phone || props.phone;
 
   try {
@@ -488,24 +495,28 @@ const openProvider = async (psp: string, method: PaymentMethod) => {
           connection_id: intent.connectionId ?? (props.metadata?.connection_id as string),
           customer_phone: phone,
         },
-        onSuccess: (res) => onProviderSuccess(res),
-        onClose: () => handleProviderClose(),
+        onSuccess: (res) => { if (active()) onProviderSuccess(res); },
+        onClose: () => { if (active()) handleProviderClose(); },
       });
     } else if (psp === 'hubtel') {
       // Opens the hosted checkout the Reevit API created; no Hubtel credentials
       // are used in the browser.
       cancelHubtel();
-      hubtelCheckout = await openHubtelPopup({
+      const handle = await openHubtelPopup({
         paymentId: intent.id,
+        amount: intent.amount,
+        currency: intent.currency,
         clientSecret: intent.clientSecret,
         publicKey: props.publicKey,
         apiBaseUrl: props.apiBaseUrl,
         clientReference: intent.providerRefId || intent.reference || intent.id,
-        onOpen: () => { hubtelOpen.value = true; },
-        onSuccess: (res) => onProviderSuccess(res),
-        onError: (err) => handleProviderError(err),
-        onClose: () => handleProviderClose(),
+        onOpen: () => { if (active()) hubtelOpen.value = true; },
+        onSuccess: (res) => { if (active()) onProviderSuccess(res); },
+        onError: (err) => { if (active()) handleProviderError(err); },
+        onClose: () => { if (active()) handleProviderClose(); },
       });
+      if (active()) hubtelCheckout = handle;
+      else handle.cancel();
     } else if (psp === 'flutterwave') {
       await openFlutterwaveModal({
         public_key: intent.pspPublicKey || props.publicKey || '',
@@ -524,8 +535,8 @@ const openProvider = async (psp: string, method: PaymentMethod) => {
           customer_phone: phone,
         },
         redirect_url: props.returnUrl,
-        callback: (res) => onProviderSuccess(res),
-        onclose: () => handleProviderClose(),
+        callback: (res) => { if (active()) onProviderSuccess(res); },
+        onclose: () => { if (active()) handleProviderClose(); },
       });
     } else if (psp === 'monnify') {
       const apiKey = intent.pspPublicKey || props.publicKey || '';
@@ -549,12 +560,13 @@ const openProvider = async (psp: string, method: PaymentMethod) => {
         customerEmail: props.email || '',
         customerPhone: phone,
         metadata: props.metadata,
-        onSuccess: (res) => onProviderSuccess(res),
-        onClose: () => handleProviderClose(),
+        onSuccess: (res) => { if (active()) onProviderSuccess(res); },
+        onClose: () => { if (active()) handleProviderClose(); },
       });
     }
     // M-Pesa and Stripe render their own panels inside the dialog.
   } catch (err) {
+    if (!active()) return;
     handleProviderError({
       code: 'BRIDGE_ERROR',
       message: err instanceof Error ? err.message : 'Failed to open payment gateway',
@@ -669,6 +681,7 @@ const handleDirectSubmit = (data: MobileMoneyFormData) => {
 
 // Handle provider callbacks
 const onProviderSuccess = (pspResult: Record<string, unknown>) => {
+  pickToken += 1;
   void processPayment({ ...pspResult, momoData: momoData.value });
 };
 
@@ -937,7 +950,12 @@ watch(isModalVisible, (val: any) => {
   }
 });
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
+  ++pickToken;
+  if (successTimeout.value && result.value && !successDelivered) {
+    successDelivered = true;
+    emit('success', result.value as PaymentResult);
+  }
   cancelHubtel();
   document.body.style.overflow = '';
   clearSuccessTimeout();
@@ -1104,6 +1122,8 @@ onUnmounted(() => {
               v-if="pspLower === 'mpesa'"
               :key="paymentIntent?.id"
               :payment-id="paymentIntent?.id || ''"
+              :amount="displayAmount"
+              :currency="displayCurrency"
               :client-secret="paymentIntent?.clientSecret"
               :public-key="props.publicKey"
               :api-base-url="props.apiBaseUrl"

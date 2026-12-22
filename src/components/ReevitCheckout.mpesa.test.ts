@@ -50,7 +50,7 @@ function fakeBackend(confirm: (paymentId: string, poll: number) => { status: num
       const n = (polls.get(id) ?? 0) + 1;
       polls.set(id, n);
       const answer = confirm(id, n);
-      return json(answer.status, answer.body);
+      return json(answer.status, { id, amount: 75500, currency: 'KES', ...answer.body as object });
     }
     if (url.endsWith('/select')) {
       selects += 1;
@@ -309,9 +309,9 @@ describe('ReevitCheckout never treats a pending payment as paid', () => {
   }
 
   it('shows a calm Confirming state with no Try again, keeps polling, and succeeds once it says succeeded', async () => {
-    const { emitted, states, fetchMock } = await providerSaysPaid((poll) => ({ id: 'pay_mock_1', status: poll >= 4 ? 'succeeded' : 'pending' }));
+    const { emitted, states, fetchMock } = await providerSaysPaid((poll) => ({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: poll >= 4 ? 'succeeded' : 'pending' }));
 
-    expect(screen.getByText('Confirming your payment')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Confirming your payment' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(q('failure')).toBeNull();
     expect(states()).toContain('confirming');
@@ -330,16 +330,16 @@ describe('ReevitCheckout never treats a pending payment as paid', () => {
 
 
   const NON_DEFINITIVE: Array<[string, (poll: number) => unknown]> = [
-    ['a 503', (poll) => (poll === 1 ? new Response('{"message":"down"}', { status: 503 }) : { id: 'pay_mock_1', status: 'succeeded' })],
-    ['a 429', (poll) => (poll === 1 ? new Response('{}', { status: 429 }) : { id: 'pay_mock_1', status: 'succeeded' })],
-    ['a network error', (poll) => (poll === 1 ? new TypeError('Failed to fetch') : { id: 'pay_mock_1', status: 'succeeded' })],
-    ['an unparseable answer', (poll) => (poll === 1 ? new Response('<html>bad gateway</html>', { status: 200 }) : { id: 'pay_mock_1', status: 'succeeded' })],
+    ['a 503', (poll) => (poll === 1 ? new Response('{"message":"down"}', { status: 503 }) : { id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' })],
+    ['a 429', (poll) => (poll === 1 ? new Response('{}', { status: 429 }) : { id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' })],
+    ['a network error', (poll) => (poll === 1 ? new TypeError('Failed to fetch') : { id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' })],
+    ['an unparseable answer', (poll) => (poll === 1 ? new Response('<html>bad gateway</html>', { status: 200 }) : { id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' })],
   ];
 
   it.each(NON_DEFINITIVE)('keeps confirming, with no Try again, when the first check is %s', async (_name, respond) => {
     const { emitted } = await providerSaysPaid(respond);
 
-    expect(screen.getByText('Confirming your payment')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Confirming your payment' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(q('failure')).toBeNull();
     expect(emitted().error).toBeUndefined();
@@ -360,7 +360,7 @@ describe('ReevitCheckout never treats a pending payment as paid', () => {
   });
 
   it('can be closed while confirming, without cancelling the payment or asking to stay', async () => {
-    const { emitted, fetchMock } = await providerSaysPaid(() => ({ id: 'pay_mock_1', status: 'pending' }));
+    const { emitted, fetchMock } = await providerSaysPaid(() => ({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'pending' }));
 
     await fireEvent.click(q('close') as HTMLElement);
     await flush();
@@ -372,10 +372,10 @@ describe('ReevitCheckout never treats a pending payment as paid', () => {
   });
 
   it('at the deadline shows a non-retry still-confirming panel and emits neither success nor error', async () => {
-    const { emitted, states } = await providerSaysPaid(() => ({ id: 'pay_mock_1', status: 'pending' }));
+    const { emitted, states } = await providerSaysPaid(() => ({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'pending' }));
 
     await advance(119_000);
-    expect(screen.getByText('Confirming your payment')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Confirming your payment' })).toBeTruthy();
     await advance(6_000);
 
     expect(screen.getByText('We’re still confirming this payment')).toBeTruthy();
@@ -390,7 +390,7 @@ describe('ReevitCheckout never treats a pending payment as paid', () => {
   });
 
   it('shows the failure panel when the backend says the payment failed', async () => {
-    const { emitted } = await providerSaysPaid(() => ({ id: 'pay_mock_1', status: 'failed' }));
+    const { emitted } = await providerSaysPaid(() => ({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'failed' }));
 
     expect(emitted().success).toBeUndefined();
     expect((emitted().error[0] as unknown[])[0]).toMatchObject({ code: 'PAYMENT_FAILED' });

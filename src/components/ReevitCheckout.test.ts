@@ -429,7 +429,7 @@ describe('ReevitCheckout receipt', () => {
 
   async function payThroughPaystack(props: Record<string, unknown>) {
     const { resumeTransaction } = installPaystackBridge();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'pay_mock_1', status: 'succeeded' }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' }), { status: 200 })));
     const view = render(ReevitCheckout, {
       props: {
         isOpen: true,
@@ -445,6 +445,13 @@ describe('ReevitCheckout receipt', () => {
     await screen.findByText('Payment received');
     return view;
   }
+
+  it('delivers a confirmed receipt once when unmounted during the delay', async () => {
+    const onSuccess = vi.fn();
+    const { unmount } = await payThroughPaystack({ onSuccess });
+    unmount();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
 
   it('shows reference, method, provider and date, then Done fires onSuccess exactly once and closes', async () => {
     const { emitted } = await payThroughPaystack({});
@@ -632,7 +639,7 @@ describe('ReevitCheckout Stripe', () => {
       },
       confirmPayment,
     })) as unknown as typeof window.Stripe;
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'pay_mock_1', status: 'succeeded' }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' }), { status: 200 })));
 
     render(ReevitCheckout, {
       props: {
@@ -731,7 +738,7 @@ describe('ReevitCheckout with Hubtel', () => {
           { status: 200 }
         );
       }
-      return new Response(JSON.stringify({ id: 'pay_selected_mobile_money', status: confirmStatuses.shift() ?? 'succeeded' }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'pay_selected_mobile_money', amount: 1000, currency: 'GHS', status: confirmStatuses.shift() ?? 'succeeded' }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
 
