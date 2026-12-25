@@ -74,7 +74,7 @@ async function ot({
       u += 1, i = Math.min(n * 2 ** u, t);
   }
 }
-const at = "0.15.1", rt = "https://api.reevit.io", En = 12e4;
+const at = "0.15.2", rt = "https://api.reevit.io", En = 12e4;
 function fn(e, A) {
   return {
     code: A?.code || "payment_link_error",
