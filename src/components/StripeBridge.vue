@@ -7,7 +7,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { createStripeInstance } from '../bridges/loaders';
 import { formatMoney } from '../utils';
-import LoadingState from './LoadingState.vue';
+import WaitingPanel from './WaitingPanel.vue';
 import Scope from './Scope.vue';
 
 interface StripeAppearance {
@@ -227,7 +227,7 @@ const handleSubmit = async () => {
 <template>
   <Scope :dark="dark">
     <div class="reevit-stripe-bridge" data-reevit="stripe">
-      <LoadingState v-if="isLoading" variant="line" title="Opening Stripe…" />
+      <WaitingPanel v-if="isLoading" kind="card" provider="Stripe" :amount-text="formatMoney(amount, currency)" />
 
       <div ref="container" class="reevit-stripe-element" :style="{ display: isLoading ? 'none' : 'block' }" />
 
@@ -239,14 +239,12 @@ const handleSubmit = async () => {
         class="reevit-cta"
         data-reevit="cta"
         :disabled="isLoading || isSubmitting"
+        :aria-busy="isSubmitting || undefined"
         @click="handleSubmit"
       >
-        <template v-if="isSubmitting">
-          <span class="reevit-spin" aria-hidden="true" />
-          <span>Processing…</span>
-        </template>
-        <template v-else>Pay {{ formatMoney(amount, currency) }}</template>
+        Pay {{ formatMoney(amount, currency) }}
       </button>
+      <span class="reevit-sr" role="status">{{ isSubmitting ? 'Processing payment' : '' }}</span>
     </div>
   </Scope>
 </template>

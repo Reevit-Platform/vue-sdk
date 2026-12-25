@@ -16,7 +16,10 @@ const props = defineProps<{
   logoUrl?: string;
   /** True when brandName is a real company name (drives the initial fallback). */
   hasBrandName: boolean;
-  amountText: string;
+  /** Left out until the amount is known. */
+  amountText?: string;
+  /** The checkout is still loading: draw what is unknown as placeholders. */
+  pending?: boolean;
   orderRef?: string;
   footerProvider?: FooterProvider | null;
   /** Changes whenever a new view mounts; moves focus into it. */
@@ -34,6 +37,7 @@ const emit = defineEmits<{
 
 provide(SCOPE_KEY, true);
 
+const brandPending = computed(() => props.pending && !props.hasBrandName && !props.logoUrl);
 const titleId = `reevit-title-${useId()}`;
 const confirmTitleId = `reevit-confirm-title-${useId()}`;
 const rootRef = ref<HTMLElement | null>(null);
@@ -160,16 +164,18 @@ const onScrimClick = (e: MouseEvent) => {
         <i class="reevit-grabber" aria-hidden="true" />
         <header class="reevit-header" data-reevit="header" v-bind="inertAttrs">
           <div class="reevit-brand">
-            <img v-if="logoUrl" class="reevit-brand-logo" :src="logoUrl" alt="" />
+            <span v-if="brandPending" class="reevit-brand-ph reevit-sweep" aria-hidden="true"><i class="reevit-ph" /><i class="reevit-ph" /></span>
+            <img v-else-if="logoUrl" class="reevit-brand-logo" :src="logoUrl" alt="" />
             <span v-else-if="hasBrandName" class="reevit-brand-initial" aria-hidden="true">{{ brandName.charAt(0).toUpperCase() }}</span>
-            <h1 :id="titleId" class="reevit-title" data-reevit="title">{{ brandName }}</h1>
+            <h1 :id="titleId" :class="brandPending ? 'reevit-title reevit-sr' : 'reevit-title'" data-reevit="title">{{ brandName }}</h1>
           </div>
           <button type="button" class="reevit-close" data-reevit="close" aria-label="Close checkout" @click="emit('requestClose')">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
         </header>
         <div class="reevit-summary" v-bind="inertAttrs">
-          <span class="reevit-amount reevit-mono" data-reevit="amount">{{ amountText }}</span>
+          <span v-if="amountText" class="reevit-amount reevit-mono" data-reevit="amount">{{ amountText }}</span>
+          <span v-else-if="pending" class="reevit-amount-ph reevit-sweep" aria-hidden="true"><i class="reevit-ph" /></span>
           <span v-if="orderRef" class="reevit-ref" data-reevit="ref">{{ orderRef }}</span>
         </div>
         <div ref="bodyRef" class="reevit-body" data-reevit="body" v-bind="inertAttrs"><slot /></div>

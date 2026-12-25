@@ -62,7 +62,7 @@ const rows = computed(() => {
         <p class="reevit-expiry">
           <span data-reevit="status" role="status" aria-live="polite">{{ s.notice ?? 'These details have expired.' }}</span>
         </p>
-        <button type="button" class="reevit-cta" data-reevit="cta" data-first="" :disabled="s.busy" @click="bank.newDetails()">Get new details</button>
+        <button type="button" class="reevit-cta" data-reevit="cta" data-first="" :disabled="s.busy" :aria-busy="s.busy || undefined" @click="bank.newDetails()">Get new details</button>
       </template>
       <template v-else>
         <p class="reevit-expiry">

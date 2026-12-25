@@ -6,13 +6,13 @@
  * shows progress: the checkout cannot know how far along the provider is.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { CONFIRMING_PHASES, SHIMMER_ROWS, confirmingCopy, type ConfirmingPhase } from '../utils/confirming';
+import { CONFIRMING_PHASES, SHIMMER_ROWS, confirmingCopy, type ConfirmingKind, type ConfirmingPhase } from '../utils/confirming';
 import Scope from './Scope.vue';
 
-const props = defineProps<{ provider: string }>();
+const props = defineProps<{ provider: string; kind?: ConfirmingKind }>();
 
 const phase = ref<ConfirmingPhase>('checking');
-const copy = computed(() => confirmingCopy(phase.value, props.provider));
+const copy = computed(() => confirmingCopy(phase.value, props.provider, props.kind));
 
 let timers: Array<ReturnType<typeof setTimeout>> = [];
 onMounted(() => {
@@ -34,7 +34,7 @@ onBeforeUnmount(() => timers.forEach(clearTimeout));
         </div>
       </div>
       <!-- The shell announces the first title; only later changes are announced here. -->
-      <span class="reevit-sr" role="status">{{ phase === 'checking' ? '' : `${copy.title}. ${copy.message}` }}</span>
+      <span class="reevit-sr" role="status">{{ phase === 'checking' || kind === 'charge' ? '' : `${copy.title}. ${copy.message}` }}</span>
     </div>
   </Scope>
 </template>

@@ -56,7 +56,8 @@ const submit = () => {
           </div>
           <p v-if="s.codeError" :id="`${id}-error`" class="reevit-error" role="alert">{{ s.codeError }}</p>
         </div>
-        <button type="submit" class="reevit-cta" data-reevit="cta" :disabled="!ready || busy">{{ busy ? 'Please wait' : 'Continue' }}</button>
+        <button type="submit" class="reevit-cta" data-reevit="cta" :disabled="!ready || busy" :aria-busy="busy || undefined">Continue</button>
+        <span class="reevit-sr" role="status">{{ busy ? 'Please wait' : '' }}</span>
         <div class="reevit-links">
           <button type="button" class="reevit-link" data-reevit="change-number" @click="charge.useAnotherNumber()">Use another number</button>
         </div>
