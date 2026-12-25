@@ -32,6 +32,7 @@ import BankNotSeenPanel from './BankNotSeenPanel.vue';
 import CheckoutShell from './CheckoutShell.vue';
 import FailurePanel from './FailurePanel.vue';
 import UnconfirmedPanel from './UnconfirmedPanel.vue';
+import ConfirmingPanel from './ConfirmingPanel.vue';
 import LoadingState from './LoadingState.vue';
 import MethodList from './MethodList.vue';
 import MobileMoneyForm from './MobileMoneyForm.vue';
@@ -1008,11 +1009,7 @@ onBeforeUnmount(() => {
             message="Please don’t close this window."
           />
 
-          <LoadingState
-            v-else-if="view === 'confirming'"
-            title="Confirming your payment"
-            message="This can take a minute. You don’t need to pay again."
-          />
+          <ConfirmingPanel v-else-if="view === 'confirming'" :provider="pspName" />
 
           <UnconfirmedPanel v-else-if="view === 'unconfirmed'" @done="handleClose" />
 
