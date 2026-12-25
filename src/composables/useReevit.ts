@@ -28,7 +28,7 @@ import {
   type ReevitTheme,
 } from '@reevit/core';
 
-import { isDefinitiveFailure, isPaymentFailure, pollPaymentStatus } from '../utils/pollPaymentStatus';
+import { CONFIRM_TIMETABLE_MS, isDefinitiveFailure, isPaymentFailure, pollPaymentStatus } from '../utils/pollPaymentStatus';
 import type { CheckoutProvider, MethodOption } from '../types';
 import { SDK_VERSION } from '../version';
 
@@ -39,7 +39,6 @@ const DEFAULT_PUBLIC_API_BASE_URL = 'https://api.reevit.io';
  * (webhooks and verification are slow). Keep asking, calmly, for up to two minutes.
  */
 const CONFIRM_TIMEOUT_MS = 120_000;
-const CONFIRM_INTERVAL_MS = 4_000;
 
 /** `confirming`: the provider said paid, the backend has not agreed yet. `unconfirmed`: it still had not at the deadline. */
 export type Confirmation = 'idle' | 'confirming' | 'unconfirmed';
@@ -656,6 +655,7 @@ export function useCheckout(options: UseReevitOptions) {
         }
       };
 
+      const firstCheckAt = Date.now();
       const first = await confirm();
       if (controller.signal.aborted) return;
 
@@ -673,7 +673,8 @@ export function useCheckout(options: UseReevitOptions) {
         const settled = await pollPaymentStatus({
           check: confirm,
           signal: controller.signal,
-          intervalMs: CONFIRM_INTERVAL_MS,
+          timetableMs: CONFIRM_TIMETABLE_MS,
+          startedAt: firstCheckAt,
           timeoutMs: CONFIRM_TIMEOUT_MS,
         });
         if (controller.signal.aborted || settled.kind === 'aborted') return;
