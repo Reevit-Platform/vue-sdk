@@ -34,13 +34,12 @@ const label = computed(() => (props.network && NETWORK_LABEL[props.network]) || 
 <template>
   <Scope>
     <div class="reevit-wait" data-reevit="momo-wait" :data-payment-id="s.attempt?.id">
-      <span class="reevit-spin reevit-spin--lg" aria-hidden="true" />
       <h2 class="reevit-panel-title" tabindex="-1" data-reevit="panel-title">Approve on your phone</h2>
       <!-- Separate text nodes, as the React panel renders them: the browser shapes glyphs per node, so one merged node shifts a letter by a sub-pixel. -->
       <p class="reevit-text">Check <span class="reevit-mono">{{ phoneText }}</span><template v-for="part in [' for a ', label, ' prompt.']" :key="part">{{ part }}</template></p>
       <div class="reevit-countdown">
         <span class="reevit-mono" data-reevit="countdown" role="timer" aria-label="Time left">{{ mmss(countdown.seconds) }}</span>
-        <div class="reevit-bar" aria-hidden="true"><i :style="{ transform: `scaleX(${countdown.fraction})` }" /></div>
+        <div class="reevit-bar reevit-sweep" aria-hidden="true"><i :style="{ transform: `scaleX(${countdown.fraction})` }" /></div>
       </div>
       <p class="reevit-status" data-reevit="status" role="status" aria-live="polite">{{ status }}</p>
       <button
@@ -49,6 +48,7 @@ const label = computed(() => (props.network && NETWORK_LABEL[props.network]) || 
         data-reevit="cta"
         data-first=""
         :disabled="s.checking"
+        :aria-busy="s.checking || undefined"
         @click="charge.check()"
       >I’ve approved</button>
       <div class="reevit-links">

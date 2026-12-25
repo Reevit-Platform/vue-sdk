@@ -120,9 +120,9 @@ const copy = computed(() => (failure.value ? FAILURE_COPY[failure.value] : null)
 
   <Scope v-else>
     <div class="reevit-wait" data-reevit="mpesa-waiting" :data-payment-id="paymentId">
-      <span class="reevit-spin reevit-spin--lg" aria-hidden="true" />
       <h2 class="reevit-panel-title" tabindex="-1" data-reevit="panel-title">Approve on your phone</h2>
       <p class="reevit-text">Check <span class="reevit-mono">{{ shownPhone }}</span> for an M-Pesa prompt.</p>
+      <div class="reevit-bar reevit-bar--run" aria-hidden="true"><i /></div>
       <p class="reevit-status" data-reevit="status" role="status" aria-live="polite">Waiting for your approval…</p>
       <div v-if="canChangeNumber" class="reevit-links">
         <button type="button" class="reevit-link" data-reevit="change-number" @click="emit('changeNumber')">Use another number</button>

@@ -33,7 +33,7 @@ import CheckoutShell from './CheckoutShell.vue';
 import FailurePanel from './FailurePanel.vue';
 import UnconfirmedPanel from './UnconfirmedPanel.vue';
 import ConfirmingPanel from './ConfirmingPanel.vue';
-import LoadingState from './LoadingState.vue';
+import WaitingPanel from './WaitingPanel.vue';
 import MethodList from './MethodList.vue';
 import MobileMoneyForm from './MobileMoneyForm.vue';
 import MomoCodePanel from './MomoCodePanel.vue';
@@ -208,7 +208,7 @@ const momoData = ref<MobileMoneyFormData | null>(null);
 const selectedProvider = ref<PSPType | null>(null);
 const pspError = ref<PaymentError | null>(null);
 const confirmLeave = ref(false);
-const hubtelOpen = ref(false);
+const windowOpen = ref(false);
 const successTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
 const successDelayMs = computed(() => props.successDelayMs ?? 5000);
 
@@ -249,7 +249,7 @@ const resetFlow = () => {
   selectedProvider.value = null;
   pspError.value = null;
   confirmLeave.value = false;
-  hubtelOpen.value = false;
+  windowOpen.value = false;
 };
 
 const cancelHubtel = () => {
@@ -511,7 +511,7 @@ const openProvider = async (psp: string, method: PaymentMethod) => {
         publicKey: props.publicKey,
         apiBaseUrl: props.apiBaseUrl,
         clientReference: intent.providerRefId || intent.reference || intent.id,
-        onOpen: () => { if (active()) hubtelOpen.value = true; },
+        onOpen: () => { if (active()) windowOpen.value = true; },
         onSuccess: (res) => { if (active()) onProviderSuccess(res); },
         onError: (err) => { if (active()) handleProviderError(err); },
         onClose: () => { if (active()) handleProviderClose(); },
@@ -566,6 +566,8 @@ const openProvider = async (psp: string, method: PaymentMethod) => {
       });
     }
     // M-Pesa and Stripe render their own panels inside the dialog.
+    // Hubtel reports its own opening; the others resolve once their window is up.
+    if (psp !== 'hubtel' && active()) windowOpen.value = true;
   } catch (err) {
     if (!active()) return;
     handleProviderError({
@@ -936,11 +938,11 @@ const failureMessage = computed(
 
 // Bridge props
 const mpesaReference = computed(() => paymentIntent.value?.reference || props.reference);
-const bridgeTitle = computed(() =>
-  pspLower.value === 'hubtel' && hubtelOpen.value
-    ? 'Complete your payment with Hubtel'
-    : `Opening ${pspName.value}…`
-);
+/** The mark to put beside the provider's name; a wordmark would say it twice. */
+const providerIcon = computed(() => {
+  const mark = PROVIDER_FOOTER[pspLower.value];
+  return mark?.kind === 'icon' ? mark.src : undefined;
+});
 
 // Lock scroll when open
 watch(isModalVisible, (val: any) => {
@@ -985,7 +987,8 @@ onBeforeUnmount(() => {
         :brand-name="brandName || 'Checkout'"
         :has-brand-name="!!brandName"
         :logo-url="resolvedTheme.logoUrl"
-        :amount-text="amountText"
+        :amount-text="displayAmount > 0 ? amountText : undefined"
+        :pending="view === 'loading'"
         :order-ref="orderRef"
         :footer-provider="footerProvider"
         :view-key="panelView"
@@ -1001,13 +1004,9 @@ onBeforeUnmount(() => {
           data-reevit="panel"
           :data-step="panelView"
         >
-          <LoadingState v-if="view === 'loading'" title="Preparing checkout" />
+          <WaitingPanel v-if="view === 'loading'" kind="list" />
 
-          <LoadingState
-            v-else-if="view === 'processing'"
-            title="Processing payment"
-            message="Please don’t close this window."
-          />
+          <ConfirmingPanel v-else-if="view === 'processing'" :provider="pspName" kind="charge" />
 
           <ConfirmingPanel v-else-if="view === 'confirming'" :provider="pspName" />
 
@@ -1081,7 +1080,7 @@ onBeforeUnmount(() => {
 
           <template v-else-if="view === 'bank-start'">
             <PanelHead title="Bank transfer" :back="!soleBank" @back="handlePanelBack" />
-            <LoadingState variant="line" title="Getting account details…" />
+            <WaitingPanel kind="bank" :amount-text="amountText" :account-name="displayCurrency === 'NGN'" />
           </template>
 
           <BankDetailsPanel
@@ -1094,7 +1093,7 @@ onBeforeUnmount(() => {
             @back="handlePanelBack"
           />
 
-          <LoadingState v-else-if="view === 'bank-conf'" title="Confirming your transfer" message="This usually takes a moment." />
+          <ConfirmingPanel v-else-if="view === 'bank-conf'" :provider="pspName" kind="transfer" />
 
           <BankNotSeenPanel v-else-if="view === 'bank-miss'" :bank="bank" />
 
@@ -1109,7 +1108,12 @@ onBeforeUnmount(() => {
 
           <template v-else-if="view === 'preparing'">
             <PanelHead v-if="pspLower !== 'mpesa'" :title="methodLabel" back @back="handlePanelBack" />
-            <LoadingState variant="line" :title="`Opening ${pspName}…`" />
+            <WaitingPanel
+              :kind="pspLower === 'mpesa' ? 'prompt' : pspLower === 'stripe' ? 'card' : 'window'"
+              :provider="pspName"
+              :logo="providerIcon"
+              :amount-text="amountText"
+            />
           </template>
 
           <!-- M-Pesa's own waiting/failed panels carry the heading and the way back. -->
@@ -1143,7 +1147,7 @@ onBeforeUnmount(() => {
               @success="onProviderSuccess"
               @error="handleStripeError"
             />
-            <LoadingState v-else-if="pspLower in PROVIDER_FOOTER" variant="line" :title="bridgeTitle" />
+            <WaitingPanel v-else-if="pspLower in PROVIDER_FOOTER" kind="window" :provider="pspName" :logo="providerIcon" :opened="windowOpen" />
             <div v-else class="reevit-result" data-reevit="failure">
               <h2 class="reevit-panel-title" tabindex="-1" data-reevit="panel-title">
                 <span class="reevit-fail-dot" aria-hidden="true" />Provider not supported

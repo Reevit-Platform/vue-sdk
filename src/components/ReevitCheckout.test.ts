@@ -411,7 +411,7 @@ describe('ReevitCheckout method list and routing', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Card' }));
     await waitFor(() => expect(resumeTransaction).toHaveBeenCalled());
-    expect(q('status')?.textContent).toBe('Opening Paystack…');
+    expect(q('status')?.textContent).toBe('Complete your payment with Paystack');
     expect(q('panel-title')?.textContent).toBe('Card');
     expect(q('back')).not.toBeNull();
 

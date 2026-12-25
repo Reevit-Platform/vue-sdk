@@ -182,9 +182,10 @@ const suffix = computed(() => (mpesa.value ? getMethodMarks('KE', 'mobile_money'
 
       <p v-if="notice" class="reevit-status" data-reevit="status" role="status" aria-live="polite">{{ notice }}</p>
 
-      <button type="submit" class="reevit-cta" data-reevit="cta" :disabled="loading">
-        {{ loading ? 'Please wait' : submitLabel }}
+      <button type="submit" class="reevit-cta" data-reevit="cta" :disabled="loading" :aria-busy="loading || undefined">
+        {{ submitLabel }}
       </button>
+      <span class="reevit-sr" role="status">{{ loading ? 'Please wait' : '' }}</span>
       <button v-if="!hideCancel" type="button" class="reevit-cta-secondary" :disabled="loading" @click="emit('cancel')">
         Back
       </button>
